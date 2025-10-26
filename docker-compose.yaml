@@ -1,0 +1,60 @@
+version: "3.8"
+
+services:
+  # Node Exporter running on host network
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:latest
+    container_name: node-exporter
+    restart: unless-stopped
+    network_mode: "host"  #  crucial for real network interface access
+    pid: "host"           #  allows Node Exporter to read host-level /proc/net
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --collector.filesystem.ignored-mount-points="^/(sys|proc|dev|host|etc)($|/)"
+      - --collector.netdev.device-exclude="^(veth.*|docker.*|br-.*|lo)$"  #  skip Docker internal interfaces
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  # Prometheus also on host network
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: unless-stopped
+    network_mode: "host"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+
+  # process-exporter:
+  #   image: ncabatoff/process-exporter:latest
+  #   container_name: process-exporter
+  #   restart: unless-stopped
+  #   ports:
+  #     - "9256:9256"
+  #   volumes:
+  #     - /proc:/host/proc:ro
+  #   environment:
+  #     - PROCFS_PATH=/host/proc
+  #   command:
+  #     - "--config.path=/config/process-exporter.yml"
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "0.2"
+  #         memory: 128M
+    # Optional: mount config if you want to watch specific PM2 services
+    # volumes:
+    #   - ./process-exporter.yml:/config/process-exporter.yml:ro
